@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Central de Operações · Analista de Suporte N2 — Portaria Remota</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230B1015'/%3E%3Cg fill='none' stroke='%233FA46A' stroke-width='6' stroke-linecap='square'%3E%3Cpath d='M15 25V15h10'/%3E%3Cpath d='M39 15h10v10'/%3E%3Cpath d='M49 39v10H39'/%3E%3Cpath d='M25 49H15V39'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='7.5' fill='%233FA46A'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230B1015'/%3E%3Cg fill='none' stroke='%233FA46A' stroke-width='6' stroke-linecap='square'%3E%3Cpath d='M15 25V15h10'/%3E%3Cpath d='M39 15h10v10'/%3E%3Cpath d='M49 39v10H39'/%3E%3Cpath d='M25 49H15V39'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='7.5' fill='%233FA46A'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0B1015">
+<meta name="description" content="Central de operações de um analista de suporte N2: implantação remota e configuração de dispositivos de portaria e controle de acesso em condomínios.">
+<meta property="og:title" content="Central de Operações · Analista de Suporte N2">
+<meta property="og:description" content="Implantação remota e configuração de faciais, biometria, portões, CFTV e redes pfSense/MikroTik em condomínios.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Saira+Condensed:wght@500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0B1015;
+  --panel:#121A21;
+  --panel-2:#18222B;
+  --line:#243039;
+  --line-soft:#1B242C;
+  --txt:#DCE5EB;
+  --muted:#788C9A;
+  --online:#3FA46A;
+  --amber:#D9962B;
+  --live:#DE5340;
+  --stream:#5892BE;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);color:var(--txt);
+  font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:15px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+h1,h2,h3,h4,.disp{font-family:"Saira Condensed",sans-serif;letter-spacing:.01em}
+a{color:inherit}
+
+/* ---------- TOP BAR ---------- */
+.topbar{
+  position:sticky;top:0;z-index:50;
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .mark{
+  width:30px;height:30px;border:1.5px solid var(--online);display:grid;place-items:center;
+  font-family:"Saira Condensed",sans-serif;font-weight:800;font-size:14px;color:var(--online);
+}
+.brand b{font-family:"Saira Condensed",sans-serif;font-weight:600;font-size:18px;text-transform:uppercase;letter-spacing:.06em}
+.brand span{display:block;font-family:"IBM Plex Mono",monospace;font-size:9.5px;color:var(--muted);letter-spacing:.16em;text-transform:uppercase}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pill{
+  font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
+  border:1px solid var(--line);padding:6px 11px;color:var(--muted);display:flex;align-items:center;gap:7px;
+}
+.pill.on{color:var(--online);border-color:rgba(63,164,106,.45)}
+.led{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px rgba(63,164,106,.14)}
+.blink{animation:blink 2.4s infinite}
+@keyframes blink{0%,45%{opacity:1}55%,100%{opacity:.28}}
+#clock{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--txt)}
+
+/* ---------- LAYOUT ---------- */
+.console{max-width:1400px;margin:0 auto;padding:18px}
+.grid-main{display:grid;grid-template-columns:210px minmax(0,1fr) 300px;gap:14px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line)}
+.panel-hd{
+  display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);
+  font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
+}
+.panel-hd .count{margin-left:auto;color:var(--txt)}
+.panel-bd{padding:12px}
+
+/* ---------- RAIL POSTOS ---------- */
+.post{
+  width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line-soft);
+  color:var(--txt);padding:11px 12px;cursor:pointer;display:flex;align-items:center;gap:9px;
+  font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.04em;
+  transition:background .15s,color .15s;
+}
+.post:last-child{border-bottom:0}
+.post:hover{background:var(--panel-2)}
+.post .led{background:var(--online);color:var(--online);flex:none}
+.post .cam{margin-left:auto;color:var(--muted);font-size:10px}
+.post[aria-selected="true"]{background:var(--panel-2);color:#fff;box-shadow:inset 2px 0 0 var(--online)}
+.post:focus-visible{outline:1px solid var(--stream);outline-offset:-2px}
+
+/* ---------- MOSAICO ---------- */
+.mosaic{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px}
+.tile{
+  position:relative;border:1px solid var(--line);background:#0E141A;cursor:pointer;overflow:hidden;
+  transition:border-color .18s;
+}
+.tile:hover{border-color:var(--stream)}
+.tile[aria-selected="true"]{border-color:var(--online);box-shadow:0 0 0 1px rgba(63,164,106,.4)}
+.tile:focus-visible{outline:1px solid var(--stream);outline-offset:2px}
+.tile svg{display:block;width:100%;height:auto}
+.tile::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom, rgba(255,255,255,.028) 0 1px, transparent 1px 3px);
+}
+.ov{position:absolute;font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.1em;color:#CBD9E3;text-shadow:0 1px 3px #000}
+.ov.tl{top:7px;left:8px;text-transform:uppercase}
+.ov.tr{top:7px;right:8px;color:var(--live);display:flex;align-items:center;gap:5px}
+.ov.bl{bottom:7px;left:8px;color:#9FB2BF}
+.rec{width:6px;height:6px;border-radius:50%;background:var(--live)}
+
+/* ---------- DETALHE DO POSTO ---------- */
+.detail{border-top:1px solid var(--line);padding:16px 14px 18px;display:grid;grid-template-columns:1fr 260px;gap:18px}
+.detail h3{font-size:24px;font-weight:600;text-transform:uppercase;line-height:1.05;margin-bottom:8px}
+.detail .kicker{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.16em;color:var(--online);text-transform:uppercase}
+.detail p{color:#A9BAC6;font-size:14.5px;max-width:62ch}
+.acts{list-style:none}
+.acts li{
+  font-family:"IBM Plex Mono",monospace;font-size:11px;color:#BCCAD4;
+  padding:7px 0 7px 15px;border-bottom:1px solid var(--line-soft);position:relative;line-height:1.45;
+}
+.acts li:last-child{border-bottom:0}
+.acts li::before{content:"›";position:absolute;left:0;color:var(--online)}
+.acts-hd{font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+
+/* ---------- FILA / TICKETS ---------- */
+.tk{padding:11px 12px;border-bottom:1px solid var(--line-soft)}
+.tk:last-child{border-bottom:0}
+.tk-top{display:flex;align-items:center;gap:8px;font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.chan{border:1px solid var(--line);padding:2px 6px;color:#9FB2BF}
+.chan.wa{color:var(--online);border-color:rgba(63,164,106,.4)}
+.chan.tel{color:var(--stream);border-color:rgba(88,146,190,.4)}
+.chan.tkt{color:var(--amber);border-color:rgba(217,150,43,.4)}
+.tk-top .sla{margin-left:auto;color:var(--muted)}
+.tk h4{font-family:"IBM Plex Sans",sans-serif;font-size:13.5px;font-weight:600;line-height:1.35;margin-bottom:3px}
+.tk p{font-size:12px;color:var(--muted);line-height:1.45}
+
+/* ---------- DISPOSITIVOS ---------- */
+.dev{display:flex;align-items:center;gap:9px;padding:8px 12px;border-bottom:1px solid var(--line-soft);font-family:"IBM Plex Mono",monospace;font-size:11px}
+.dev:last-child{border-bottom:0}
+.dev .st{margin-left:auto;font-size:9.5px;letter-spacing:.1em;color:var(--online)}
+.dev .st.warn{color:var(--amber)}
+.dev .led.warn{background:var(--amber);color:var(--amber)}
+
+/* ---------- FAIXA DE INDICADORES ---------- */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px}
+.kpi{padding:16px 16px;border-right:1px solid var(--line)}
+.kpi:last-child{border-right:0}
+.kpi .v{font-family:"Saira Condensed",sans-serif;font-size:38px;font-weight:800;line-height:1;color:#fff}
+.kpi .v small{font-size:18px;color:var(--online);font-weight:600}
+.kpi .k{font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:8px;line-height:1.5}
+
+/* ---------- LOG ---------- */
+.log{margin-top:14px}
+.log-bd{padding:6px 0;max-height:none}
+.line{
+  display:grid;grid-template-columns:78px 92px 1fr;gap:12px;align-items:start;
+  padding:8px 14px;font-family:"IBM Plex Mono",monospace;font-size:11.5px;border-bottom:1px solid var(--line-soft);
+  opacity:0;transform:translateX(-6px);transition:opacity .35s ease,transform .35s ease;
+}
+.line.in{opacity:1;transform:none}
+.line:last-child{border-bottom:0}
+.line .ts{color:var(--muted)}
+.line .tag{letter-spacing:.08em;font-size:9.5px;padding-top:2px}
+.tag.abr{color:var(--stream)}
+.tag.dia{color:var(--amber)}
+.tag.exe{color:#B58CD6}
+.tag.val{color:var(--online)}
+.tag.fim{color:var(--muted)}
+.line .msg{color:#BCCAD4;line-height:1.5}
+.line .msg b{color:#fff;font-weight:500}
+
+/* ---------- APLICAÇÕES ---------- */
+.apps{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.grp{margin-bottom:14px}
+.grp:last-child{margin-bottom:0}
+.grp h4{font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{
+  font-family:"IBM Plex Mono",monospace;font-size:11px;padding:6px 9px;
+  border:1px solid var(--line);background:var(--panel-2);color:#B8C7D2;
+  transition:border-color .15s,color .15s,background .15s;
+}
+.chip:hover{border-color:var(--stream);color:#fff}
+.chip.key{border-color:rgba(63,164,106,.4);color:var(--online)}
+.chip.key:hover{background:rgba(63,164,106,.12)}
+
+/* ---------- CONTATO ---------- */
+.handoff{margin-top:14px;padding:26px 18px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.op{display:flex;align-items:center;gap:14px}
+.op .av{width:60px;height:60px;border:1.5px solid var(--online);display:grid;place-items:center;font-family:"Saira Condensed",sans-serif;font-weight:800;font-size:22px;color:var(--online)}
+.op h2{font-size:26px;font-weight:600;text-transform:uppercase;line-height:1}
+.op span{font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+.cta{margin-left:auto;display:flex;gap:9px;flex-wrap:wrap}
+.btn{
+  font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+  text-decoration:none;padding:12px 18px;border:1px solid var(--online);color:var(--online);
+  transition:background .16s,color .16s;
+}
+.btn.solid{background:var(--online);color:#08100B;border-color:var(--online)}
+.btn:hover{background:var(--online);color:#08100B}
+.btn.ghost{border-color:var(--line);color:var(--muted)}
+.btn.ghost:hover{background:var(--panel-2);color:var(--txt);border-color:var(--muted)}
+footer{padding:16px 18px 34px;font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:#4E606D;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1400px;margin:0 auto}
+
+/* ---------- RESPONSIVO ---------- */
+@media (max-width:1100px){
+  .grid-main{grid-template-columns:1fr}
+  .rail{order:2}
+  .stage{order:1}
+  .side{order:3;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  .detail{grid-template-columns:1fr}
+}
+@media (max-width:760px){
+  .console{padding:12px}
+  .kpis{grid-template-columns:1fr 1fr}
+  .kpi{border-bottom:1px solid var(--line)}
+  .kpi:nth-child(2n){border-right:0}
+  .apps{grid-template-columns:1fr}
+  .side{grid-template-columns:1fr}
+  .mosaic{grid-template-columns:1fr}
+  .line{grid-template-columns:66px 1fr;row-gap:3px}
+  .line .tag{grid-column:2}
+  .line .msg{grid-column:2}
+  .cta{margin-left:0;width:100%}
+  .btn{flex:1;text-align:center}
+  .detail h3{font-size:21px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  .line{opacity:1;transform:none}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= TOP BAR ================= -->
+<div class="topbar">
+  <div class="brand">
+    <div class="mark">N2</div>
+    <div>
+      <b>Central de Operações</b>
+      <span>Portaria remota · Suporte nível 2</span>
+    </div>
+  </div>
+  <div class="tb-right">
+    <span class="pill on"><span class="led blink"></span>Em plantão</span>
+    <span class="pill">Operador: Marcos Vinicius</span>
+    <span id="clock" class="mono">--:--:--</span>
+  </div>
+</div>
+
+<main class="console">
+  <div class="grid-main">
+
+    <!-- ============ RAIL: POSTOS ============ -->
+    <section class="panel rail" aria-label="Postos monitorados">
+      <div class="panel-hd">Postos <span class="count">05</span></div>
+      <div role="tablist" aria-label="Selecionar posto">
+        <button class="post" role="tab" data-key="portaria" aria-selected="true"><span class="led"></span>PORTARIA<span class="cam">CAM 01</span></button>
+        <button class="post" role="tab" data-key="garagem" aria-selected="false"><span class="led"></span>GARAGEM<span class="cam">CAM 02</span></button>
+        <button class="post" role="tab" data-key="hall" aria-selected="false"><span class="led"></span>HALL<span class="cam">CAM 03</span></button>
+        <button class="post" role="tab" data-key="rack" aria-selected="false"><span class="led"></span>RACK<span class="cam">CAM 04</span></button>
+        <button class="post" role="tab" data-key="torres" aria-selected="false"><span class="led"></span>TORRES<span class="cam">CAM 05</span></button>
+      </div>
+      <div class="panel-hd" style="border-top:1px solid var(--line)">Sinal</div>
+      <div style="padding:11px 12px">
+        <div class="mono" style="font-size:10.5px;color:var(--muted);line-height:1.9">
+          UPLINK · <span style="color:var(--online)">ESTÁVEL</span><br>
+          VPN · <span style="color:var(--online)">CONECTADA</span><br>
+          GRAVAÇÃO · <span style="color:var(--live)">ATIVA</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PALCO: MOSAICO ============ -->
+    <section class="panel stage" aria-label="Mosaico de câmeras">
+      <div class="panel-hd">Mosaico ao vivo <span class="count" id="camlabel">CAM 01 · PORTARIA</span></div>
+
+      <div class="mosaic">
+        <!-- CAM 01 PORTARIA -->
+        <div class="tile" role="button" tabindex="0" data-key="portaria" aria-selected="true" aria-label="Câmera 1, portaria">
+          <svg viewBox="0 0 320 180" aria-hidden="true">
+            <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16212B"/><stop offset="1" stop-color="#0D141A"/></linearGradient></defs>
+            <rect width="320" height="180" fill="url(#g1)"/>
+            <path d="M0 132 H320" stroke="#2C3A45" stroke-width="1"/>
+            <rect x="24" y="72" width="108" height="60" fill="none" stroke="#5892BE" stroke-width="1.2" opacity=".85"/>
+            <path d="M24 92 H132" stroke="#5892BE" stroke-width="1" opacity=".5"/>
+            <rect x="186" y="44" width="72" height="88" fill="none" stroke="#5892BE" stroke-width="1.2" opacity=".85"/>
+            <path d="M222 44 V132" stroke="#5892BE" stroke-width="1" opacity=".45"/>
+            <rect x="272" y="70" width="16" height="26" fill="none" stroke="#3FA46A" stroke-width="1.4"/>
+            <circle cx="280" cy="78" r="3" fill="#3FA46A"/>
+            <circle cx="164" cy="96" r="9" fill="#33424E"/>
+            <path d="M152 132 q12 -26 24 0" fill="#33424E"/>
+            <rect x="258" y="60" width="46" height="46" fill="none" stroke="#3FA46A" stroke-width=".9" stroke-dasharray="4 4" opacity=".7"/>
+          </svg>
+          <span class="ov tl">CAM 01 · Portaria</span>
+          <span class="ov tr"><i class="rec blink"></i>REC</span>
+          <span class="ov bl mono">1920×1080 · 15 fps</span>
+        </div>
+
+        <!-- CAM 02 GARAGEM -->
+        <div class="tile" role="button" tabindex="0" data-key="garagem" aria-selected="false" aria-label="Câmera 2, garagem">
+          <svg viewBox="0 0 320 180" aria-hidden="true">
+            <rect width="320" height="180" fill="url(#g1)"/>
+            <path d="M0 120 H320 M0 150 H320" stroke="#2C3A45" stroke-width="1"/>
+            <rect x="30" y="96" width="76" height="34" rx="8" fill="none" stroke="#5892BE" stroke-width="1.2"/>
+            <rect x="46" y="86" width="44" height="14" rx="5" fill="none" stroke="#5892BE" stroke-width="1"/>
+            <rect x="128" y="96" width="76" height="34" rx="8" fill="none" stroke="#5892BE" stroke-width="1.2" opacity=".6"/>
+            <rect x="144" y="86" width="44" height="14" rx="5" fill="none" stroke="#5892BE" stroke-width="1" opacity=".6"/>
+            <path d="M236 40 V150" stroke="#2C3A45" stroke-width="6"/>
+            <g stroke="#D9962B" stroke-width="1.6" opacity=".9">
+              <path d="M248 56 H310 M248 72 H310 M248 88 H310 M248 104 H310"/>
+            </g>
+            <circle cx="242" cy="44" r="3.5" fill="#D9962B"/>
+          </svg>
+          <span class="ov tl">CAM 02 · Garagem</span>
+          <span class="ov tr"><i class="rec blink"></i>REC</span>
+          <span class="ov bl mono">Portão · ciclo 18 s</span>
+        </div>
+
+        <!-- CAM 03 HALL -->
+        <div class="tile" role="button" tabindex="0" data-key="hall" aria-selected="false" aria-label="Câmera 3, hall social">
+          <svg viewBox="0 0 320 180" aria-hidden="true">
+            <rect width="320" height="180" fill="url(#g1)"/>
+            <path d="M0 138 H320" stroke="#2C3A45"/>
+            <rect x="112" y="46" width="96" height="92" fill="none" stroke="#5892BE" stroke-width="1.3"/>
+            <path d="M160 46 V138" stroke="#5892BE" stroke-width="1" opacity=".55"/>
+            <rect x="120" y="34" width="80" height="9" fill="none" stroke="#5892BE" stroke-width="1"/>
+            <rect x="34" y="104" width="52" height="34" fill="none" stroke="#33424E" stroke-width="1.4"/>
+            <path d="M252 138 q10 -34 20 0" fill="none" stroke="#33424E" stroke-width="1.4"/>
+            <circle cx="262" cy="92" r="12" fill="none" stroke="#33424E" stroke-width="1.4"/>
+            <circle cx="286" cy="30" r="7" fill="none" stroke="#3FA46A" stroke-width="1.3"/>
+            <path d="M286 37 V46" stroke="#3FA46A" stroke-width="1.3"/>
+          </svg>
+          <span class="ov tl">CAM 03 · Hall social</span>
+          <span class="ov tr"><i class="rec blink"></i>REC</span>
+          <span class="ov bl mono">IP · stream principal</span>
+        </div>
+
+        <!-- CAM 04 RACK -->
+        <div class="tile" role="button" tabindex="0" data-key="rack" aria-selected="false" aria-label="Câmera 4, rack de infraestrutura">
+          <svg viewBox="0 0 320 180" aria-hidden="true">
+            <rect width="320" height="180" fill="url(#g1)"/>
+            <rect x="96" y="20" width="128" height="146" fill="none" stroke="#5892BE" stroke-width="1.4"/>
+            <g stroke="#33424E" stroke-width="1">
+              <path d="M104 40 H216 M104 62 H216 M104 84 H216 M104 106 H216 M104 128 H216 M104 150 H216"/>
+            </g>
+            <rect x="104" y="28" width="112" height="12" fill="#1C2731"/>
+            <rect x="104" y="50" width="112" height="12" fill="#1C2731"/>
+            <rect x="104" y="72" width="112" height="12" fill="#1C2731"/>
+            <rect x="104" y="94" width="112" height="12" fill="#1C2731"/>
+            <g fill="#3FA46A">
+              <circle cx="208" cy="34" r="2.6"/><circle cx="208" cy="56" r="2.6"/><circle cx="208" cy="78" r="2.6"/>
+            </g>
+            <circle cx="208" cy="100" r="2.6" fill="#D9962B"/>
+            <g fill="#5892BE" opacity=".8">
+              <rect x="112" y="32" width="26" height="4"/><rect x="112" y="54" width="34" height="4"/><rect x="112" y="76" width="20" height="4"/>
+            </g>
+          </svg>
+          <span class="ov tl">CAM 04 · Rack</span>
+          <span class="ov tr"><i class="rec blink"></i>REC</span>
+          <span class="ov bl mono">pfSense · MikroTik</span>
+        </div>
+      </div>
+
+      <!-- DETALHE -->
+      <div class="detail">
+        <div>
+          <span class="kicker" id="d-kicker">CAM 01 · PORTARIA</span>
+          <h3 id="d-title">Portaria</h3>
+          <p id="d-text"></p>
+        </div>
+        <div>
+          <div class="acts-hd">O que eu executo neste posto</div>
+          <ul class="acts" id="d-acts"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ LATERAL ============ -->
+    <div class="side">
+      <section class="panel" aria-label="Fila de chamados">
+        <div class="panel-hd">Fila de chamados <span class="count">04</span></div>
+        <div>
+          <article class="tk">
+            <div class="tk-top"><span class="chan wa">WhatsApp</span><span class="sla">SLA 00:12</span></div>
+            <h4>Facial não libera morador</h4>
+            <p>Cadastro conferido, sensibilidade ajustada e acesso validado com o porteiro na hora.</p>
+          </article>
+          <article class="tk">
+            <div class="tk-top"><span class="chan tel">Ligação</span><span class="sla">SLA 00:07</span></div>
+            <h4>Portão veicular sem retorno de status</h4>
+            <p>Comunicação da central com o controle de acesso restabelecida por acesso remoto.</p>
+          </article>
+          <article class="tk">
+            <div class="tk-top"><span class="chan tkt">Ticket</span><span class="sla">SLA 01:30</span></div>
+            <h4>Implantação remota · condomínio novo</h4>
+            <p>Configuração de firewall, VLAN, faciais e CFTV antes da virada de operação.</p>
+          </article>
+          <article class="tk">
+            <div class="tk-top"><span class="chan">Interno</span><span class="sla">Preventivo</span></div>
+            <h4>Checkup mensal de dispositivos</h4>
+            <p>Varredura de câmeras offline, links instáveis e leitores fora de sincronismo.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Dispositivos monitorados" style="margin-top:14px">
+        <div class="panel-hd">Dispositivos <span class="count">12</span></div>
+        <div>
+          <div class="dev"><span class="led" style="background:var(--online)"></span>pfSense<span class="st">ONLINE</span></div>
+          <div class="dev"><span class="led" style="background:var(--online)"></span>MikroTik<span class="st">ONLINE</span></div>
+          <div class="dev"><span class="led" style="background:var(--online)"></span>Leitores faciais<span class="st">ONLINE</span></div>
+          <div class="dev"><span class="led" style="background:var(--online)"></span>Biometria<span class="st">ONLINE</span></div>
+          <div class="dev"><span class="led" style="background:var(--online)"></span>Dispositivos de voz<span class="st">ONLINE</span></div>
+          <div class="dev"><span class="led" style="background:var(--online)"></span>Portões veiculares<span class="st">ONLINE</span></div>
+          <div class="dev"><span class="led" style="background:var(--online)"></span>Câmeras IP<span class="st">ONLINE</span></div>
+          <div class="dev"><span class="led warn"></span>Câmeras analógicas<span class="st warn">CHECKUP</span></div>
+          <div class="dev"><span class="led" style="background:var(--online)"></span>DVR / NVR<span class="st">ONLINE</span></div>
+          <div class="dev"><span class="led" style="background:var(--online)"></span>Notebooks / estações<span class="st">ONLINE</span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ============ INDICADORES ============ -->
+  <section class="panel kpis" aria-label="Indicadores do turno">
+    <div class="kpi"><div class="v">1.400<small>+</small></div><div class="k">Chamados resolvidos</div></div>
+    <div class="kpi"><div class="v">180</div><div class="k">Condomínios atendidos</div></div>
+    <div class="kpi"><div class="v">94<small>%</small></div><div class="k">Resolvidos sem visita técnica</div></div>
+    <div class="kpi"><div class="v">98<small>%</small></div><div class="k">Dentro do SLA</div></div>
+  </section>
+
+  <!-- ============ LOG ============ -->
+  <section class="panel log" aria-label="Log de atendimento">
+    <div class="panel-hd">Log de atendimento <span class="count">Fluxo padrão N2</span></div>
+    <div class="log-bd" id="log">
+      <div class="line"><span class="ts">08:14:02</span><span class="tag abr">ABERTURA</span><span class="msg">Chamado recebido por <b>WhatsApp</b>. Registro no ticket, classificação de criticidade e coleta do que é necessário para não voltar atrás depois.</span></div>
+      <div class="line"><span class="ts">08:16:41</span><span class="tag dia">DIAGNÓSTICO</span><span class="msg">Separação entre <b>rede, energia, dispositivo ou uso</b>. Leitura de logs, status das interfaces e histórico do condomínio no CRM.</span></div>
+      <div class="line"><span class="ts">08:21:09</span><span class="tag exe">EXECUÇÃO</span><span class="msg">Acesso remoto pelo túnel VPN. Verificação de firewall e roteamento e correção aplicada direto no <b>equipamento afetado</b>.</span></div>
+      <div class="line"><span class="ts">08:29:55</span><span class="tag val">VALIDAÇÃO</span><span class="msg">Teste com quem está na ponta — <b>porteiro, síndico ou morador</b>. O chamado só fecha quando o acesso funciona no cenário real.</span></div>
+      <div class="line"><span class="ts">08:33:20</span><span class="tag fim">ENCERRAMENTO</span><span class="msg">Causa e solução documentadas. O que se repete vira <b>checkup preventivo</b> ou melhoria de processo interno.</span></div>
+    </div>
+  </section>
+
+  <!-- ============ APLICAÇÕES ============ -->
+  <div class="apps">
+    <section class="panel" aria-label="Sistemas e aplicativos">
+      <div class="panel-hd">Sistemas e aplicativos</div>
+      <div class="panel-bd">
+        <div class="grp">
+          <h4>Atendimento</h4>
+          <div class="chips">
+            <span class="chip key">CRM</span><span class="chip key">Sistema de tickets</span>
+            <span class="chip">WhatsApp Business</span><span class="chip">Telefonia / ramal</span><span class="chip">Base de conhecimento</span>
+          </div>
+        </div>
+        <div class="grp">
+          <h4>Operação</h4>
+          <div class="chips">
+            <span class="chip">Apps internos de portaria</span><span class="chip">Plataforma de controle de acesso</span>
+            <span class="chip">App do morador</span><span class="chip">Cadastro facial e biométrico</span>
+            <span class="chip">Acesso remoto / VPN</span><span class="chip">Monitoramento de links</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Dispositivos e equipamentos">
+      <div class="panel-hd">Dispositivos e equipamentos</div>
+      <div class="panel-bd">
+        <div class="grp">
+          <h4>Rede e infraestrutura</h4>
+          <div class="chips">
+            <span class="chip key">pfSense</span><span class="chip key">MikroTik</span>
+            <span class="chip">Switches</span><span class="chip">VLAN e roteamento</span><span class="chip">Notebooks</span>
+          </div>
+        </div>
+        <div class="grp">
+          <h4>Controle de acesso</h4>
+          <div class="chips">
+            <span class="chip key">Leitores faciais</span><span class="chip key">Biometria</span>
+            <span class="chip">Dispositivos de voz</span><span class="chip">Portões veiculares</span><span class="chip">Acesso de pedestres</span>
+          </div>
+        </div>
+        <div class="grp">
+          <h4>CFTV</h4>
+          <div class="chips">
+            <span class="chip">Câmeras IP</span><span class="chip">Câmeras analógicas</span>
+            <span class="chip">DVR / NVR</span><span class="chip">Gravação e retenção</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ CONTATO ============ -->
+  <section class="panel handoff" aria-label="Contato">
+    <div class="op">
+      <div class="av">MV</div>
+      <div>
+        <h2>Marcos Vinicius</h2>
+        <span>Analista de suporte N2 · Portaria remota</span>
+      </div>
+    </div>
+    <div class="cta">
+      <a class="btn solid" href="https://www.linkedin.com/in/marcovinicius1/" target="_blank" rel="noopener">LinkedIn</a>
+      <a class="btn ghost" href="mailto:mavsoares.oliveira@gmail.com">E-mail</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>Central de operações · Suporte N2</span>
+  <span>São Paulo · Brasil</span>
+</footer>
+
+<script>
+const POSTOS = {
+  portaria:{
+    cam:"CAM 01", t:"Portaria",
+    d:"Ponto de maior volume de acesso do condomínio. Faço a implantação remota do leitor facial, o cadastro e o sincronismo da base de moradores, além da interfonia entre visitante, porteiro remoto e apartamento.",
+    a:["Configuração remota do leitor facial","Cadastro e sincronismo da base de moradores","Ajuste de sensibilidade e regra de liberação","Configuração de interfonia e dispositivos de voz","Teste de chamada nos dois sentidos"]
+  },
+  garagem:{
+    cam:"CAM 02", t:"Garagem",
+    d:"Portão veicular acionado por tag, app ou reconhecimento, com câmeras analógicas cobrindo o parque legado. Trato desde a comunicação da central com o controle de acesso até o caso clássico do portão abrir sem registrar o evento no sistema.",
+    a:["Integração central × controle de acesso","Teste de acionamento e retorno de status","Regras de horário e permissão de veículos","Configuração de DVR e canais analógicos","Diagnóstico de falha intermitente"]
+  },
+  hall:{
+    cam:"CAM 03", t:"Hall social",
+    d:"Câmeras IP e controle de acesso de pedestres. Configuro endereçamento e stream conforme a banda disponível do condomínio e garanto que a imagem chegue íntegra à central de monitoramento.",
+    a:["Endereçamento e VLAN de câmeras","Ajuste de stream, resolução e taxa de bits","Vínculo com gravador e monitoramento","Checkup de câmera offline","Retenção e acesso à gravação"]
+  },
+  rack:{
+    cam:"CAM 04", t:"Rack e infraestrutura",
+    d:"É por aqui que tudo começa: firewall, roteamento, VPN e segmentação de rede. Quando este ponto está bem configurado, os outros param de gerar chamado — e é por ele que faço todo o acesso remoto.",
+    a:["Regras de firewall no pfSense","Roteamento e VLAN em MikroTik","Túnel VPN para suporte remoto","Segmentação de câmeras e controle de acesso","Monitoramento de link e uptime"]
+  },
+  torres:{
+    cam:"CAM 05", t:"Torres e áreas comuns",
+    d:"Leitores biométricos em torres, elevadores e áreas comuns. Cuido do cadastro, da sincronização entre dispositivos e dos casos de leitura recusada — que quase sempre são cadastro, não hardware.",
+    a:["Cadastro e sincronismo entre leitores","Regras de permissão por área","Análise de leitura recusada","Higienização da base de acessos","Suporte ao síndico e à administração"]
+  }
+};
+
+const posts = document.querySelectorAll('.post');
+const tiles = document.querySelectorAll('.tile');
+const kicker = document.getElementById('d-kicker');
+const title = document.getElementById('d-title');
+const text = document.getElementById('d-text');
+const acts = document.getElementById('d-acts');
+const camlabel = document.getElementById('camlabel');
+
+function select(key){
+  const it = POSTOS[key];
+  if(!it) return;
+  kicker.textContent = it.cam + ' · ' + it.t.toUpperCase();
+  title.textContent = it.t;
+  text.textContent = it.d;
+  acts.innerHTML = it.a.map(x => '<li>' + x + '</li>').join('');
+  camlabel.textContent = it.cam + ' · ' + it.t.toUpperCase();
+  posts.forEach(p => p.setAttribute('aria-selected', String(p.dataset.key === key)));
+  tiles.forEach(t => t.setAttribute('aria-selected', String(t.dataset.key === key)));
+}
+
+[...posts, ...tiles].forEach(el => {
+  el.addEventListener('click', () => select(el.dataset.key));
+  el.addEventListener('keydown', e => {
+    if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); select(el.dataset.key); }
+  });
+});
+select('portaria');
+
+/* relógio da central */
+const clock = document.getElementById('clock');
+function tick(){
+  clock.textContent = new Date().toLocaleTimeString('pt-BR', {hour12:false});
+}
+tick(); setInterval(tick, 1000);
+
+/* log entra em sequência */
+const lines = document.querySelectorAll('.line');
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(reduce){
+  lines.forEach(l => l.classList.add('in'));
+}else{
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if(e.isIntersecting){
+        lines.forEach((l,i) => setTimeout(() => l.classList.add('in'), i * 260));
+        io.disconnect();
+      }
+    });
+  }, {threshold:.25});
+  io.observe(document.getElementById('log'));
+}
+</script>
+</body>
+</html>
